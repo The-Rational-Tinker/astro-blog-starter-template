@@ -184,6 +184,73 @@ def build_report(results, picks, errors, now) -> str:
     return "\n".join(lines)
 
 
+# ---------- 6. Text alerts ----------
+# Settings come from environment variables (or a .env file next to this
+# script) so passwords never sit in config.json. Pick ONE method:
+#   ALERT_METHOD=ntfy    NTFY_TOPIC=<a long random name you subscribe to in the ntfy app>
+#   ALERT_METHOD=email   GMAIL_ADDRESS, GMAIL_APP_PASSWORD, SMS_EMAIL (e.g. 5551234567@vtext.com)
+#   ALERT_METHOD=twilio  TWILIO_SID, TWILIO_TOKEN, TWILIO_FROM, ALERT_PHONE (+15551234567)
+
+def load_env():
+    import os
+    env_file = HERE / ".env"
+    if env_file.exists():
+        for line in env_file.read_text().splitlines():
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                key, value = line.split("=", 1)
+                os.environ.setdefault(key.strip(), value.strip().strip('"\''))
+    return os.environ
+
+
+def alert_text(picks) -> str:
+    buys = "; ".join(f"{display_name(p['symbol'])} ${p['amount']:.0f} ({p['probability']:.0%})"
+                     for p in picks)
+    return f"Advisor buys: {buys}. Place in Cash App. Details: reports/latest.md"
+
+
+def notify(picks):
+    import base64
+    import smtplib
+    import urllib.parse
+    import urllib.request
+    from email.message import EmailMessage
+
+    env = load_env()
+    method = env.get("ALERT_METHOD", "").lower()
+    text = alert_text(picks)
+    try:
+        if method == "ntfy":
+            req = urllib.request.Request(
+                f"{env.get('NTFY_SERVER', 'https://ntfy.sh')}/{env['NTFY_TOPIC']}", data=text.encode(),
+                headers={"Title": "Trading advisor: buy alert"})
+            urllib.request.urlopen(req, timeout=20)
+        elif method == "email":
+            msg = EmailMessage()
+            msg["From"] = env["GMAIL_ADDRESS"]
+            msg["To"] = env["SMS_EMAIL"]
+            msg.set_content(text)
+            with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=20) as s:
+                s.login(env["GMAIL_ADDRESS"], env["GMAIL_APP_PASSWORD"])
+                s.send_message(msg)
+        elif method == "twilio":
+            url = f"https://api.twilio.com/2010-04-01/Accounts/{env['TWILIO_SID']}/Messages.json"
+            data = urllib.parse.urlencode(
+                {"From": env["TWILIO_FROM"], "To": env["ALERT_PHONE"], "Body": text}).encode()
+            auth = base64.b64encode(f"{env['TWILIO_SID']}:{env['TWILIO_TOKEN']}".encode()).decode()
+            req = urllib.request.Request(url, data=data,
+                                         headers={"Authorization": f"Basic {auth}"})
+            urllib.request.urlopen(req, timeout=20)
+        else:
+            print("\n(No text sent: set ALERT_METHOD in .env to turn on alerts.)")
+            return
+        print(f"\nAlert sent via {method}.")
+    except KeyError as e:
+        print(f"\nAlert not sent: missing setting {e} for ALERT_METHOD={method}.")
+    except Exception as e:  # an alert failure must not hide the report
+        print(f"\nAlert not sent ({method}): {e}")
+
+
 def save_picks(picks, now):
     new_file = not LOG_FILE.exists()
     with LOG_FILE.open("a", newline="") as f:
@@ -212,6 +279,8 @@ def main():
     (REPORT_DIR / f"{now:%Y-%m-%d_%H%M}.md").write_text(report)
     save_picks(picks, now)
     print(report)
+    if picks:
+        notify(picks)
     return 0 if results else 1
 
 

@@ -40,3 +40,20 @@ Bitcoin, so `BTC-USD` is the only crypto included.
 Six months is a short history, and price patterns often stop working. The odds
 are rough estimates, not guarantees. Track how its picks do (`picks_log.csv`)
 for a few weeks before trusting it.
+
+## Text alerts for buys
+When it finds a buy it can message your phone, e.g.
+`Advisor buys: Bitcoin $25 (72%); AAPL $15 (63%). Place in Cash App.`
+Copy `.env.example` to `.env` and fill in one method. `.env` stays on your
+computer and is never uploaded.
+
+1. **ntfy (free, easiest):** install the ntfy app (iPhone/Android), subscribe to
+   a long, hard-to-guess topic name, and put the same name in `NTFY_TOPIC`.
+   It arrives as a phone notification rather than an SMS. Anyone who knows the
+   topic name can read it, so make it random.
+2. **Email-to-text (free):** sends an email from Gmail to your carrier's text
+   address, e.g. `number@vtext.com` (Verizon) or `number@tmomail.net` (T-Mobile).
+   Needs a Gmail "app password" (Google Account > Security > App passwords).
+   Some carriers, including AT&T, have shut these addresses down.
+3. **Twilio (real SMS, paid):** about $0.01 per text plus a small monthly
+   number fee. US numbers must be registered with Twilio before they can send.
