@@ -1,0 +1,17 @@
+{
+  "stocks": ["SPY", "QQQ", "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "TSLA", "AMD"],
+  "crypto": ["BTC-USD"],
+
+  "lookback_days": 182,
+  "horizon_days": 5,
+  "min_gain_pct": 1.5,
+
+  "buy_probability": 0.60,
+  "min_similar_days": 8,
+
+  "max_per_buy": 25,
+  "min_per_buy": 10,
+  "max_buys_per_run": 3,
+  "max_spend_per_day": 50,
+  "repeat_cooldown_hours": 24
+}
